@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowDown,
   ArrowLeft,
@@ -65,6 +65,27 @@ const newsItems = [
 
 function PublicHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const navigationRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (!menuOpen) return
+
+    navigationRef.current?.querySelector<HTMLAnchorElement>('a')?.focus()
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setMenuOpen(false)
+      menuButtonRef.current?.focus()
+    }
+
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [menuOpen])
+
+  function closeMenu() {
+    setMenuOpen(false)
+    if (window.matchMedia('(max-width: 700px)').matches) menuButtonRef.current?.focus()
+  }
 
   return (
     <>
@@ -80,11 +101,26 @@ function PublicHeader() {
             <span className="public-brand-mark"><GraduationCap size={27} /></span>
             <span><strong>UNIVERSITY OF PRIZREN</strong><small>“UKSHIN HOTI”</small></span>
           </Link>
-          <nav className={`public-nav-links ${menuOpen ? 'is-open' : ''}`} aria-label="Public navigation">
-            {publicLinks.map((item) => <Link key={item.to} to={item.to} onClick={() => setMenuOpen(false)}>{item.label}</Link>)}
-            <Link className="public-login-link" to="/login" onClick={() => setMenuOpen(false)}>Portal sign in <ArrowUpRight size={15} /></Link>
+          <nav
+            ref={navigationRef}
+            id="public-navigation"
+            className={`public-nav-links ${menuOpen ? 'is-open' : ''}`}
+            aria-label="Public navigation"
+          >
+            {publicLinks.map((item) => <Link key={item.to} to={item.to} onClick={closeMenu}>{item.label}</Link>)}
+            <Link className="public-login-link" to="/login" onClick={closeMenu}>Portal sign in <ArrowUpRight size={15} /></Link>
           </nav>
-          <button className="public-menu-toggle" onClick={() => setMenuOpen((open) => !open)} aria-label={menuOpen ? 'Close menu' : 'Open menu'}>{menuOpen ? <X size={21} /> : <Menu size={21} />}</button>
+          <button
+            ref={menuButtonRef}
+            type="button"
+            className="public-menu-toggle"
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-controls="public-navigation"
+            aria-expanded={menuOpen}
+          >
+            {menuOpen ? <X size={21} /> : <Menu size={21} />}
+          </button>
         </div>
       </header>
     </>

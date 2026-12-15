@@ -1,7 +1,7 @@
 :root {
   font-family: "Inter", "Segoe UI", Arial, sans-serif;
-  color: #233149;
-  background: #f5f7fb;
+  color: var(--text-primary);
+  background: var(--page-background);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -13,6 +13,17 @@
   --muted: #78859a;
   --line: #e8edf4;
   --panel: #fff;
+  --page-background: #f5f7fb;
+  --surface-primary: #fff;
+  --text-primary: #233149;
+  --text-muted: #78859a;
+  --border-subtle: #e8edf4;
+  --focus-ring: #83a3cc;
+  --card-radius: 9px;
+  --control-radius: 7px;
+  --panel-shadow: 0 3px 10px rgba(28, 50, 79, .025);
+  --portal-sidebar-width: 258px;
+  --portal-page-gutter: 30px;
 }
 
 * { box-sizing: border-box; }
@@ -24,5 +35,30 @@ button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 img { display: block; max-width: 100%; }
 ::selection { color: #fff; background: #365f9d; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 #root { min-height: 100vh; }
+
+@media (max-width: 1120px) {
+  :root {
+    --portal-sidebar-width: 235px;
+    --portal-page-gutter: 22px;
+  }
+}
+
+@media (max-width: 700px) {
+  :root {
+    --portal-sidebar-width: 270px;
+    --portal-page-gutter: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}

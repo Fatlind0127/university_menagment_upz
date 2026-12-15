@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   Bell,
@@ -16,9 +16,32 @@ import { navigationGroups } from '../data'
 export default function PortalLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [mobileViewport, setMobileViewport] = useState(false)
   const [health, setHealth] = useState<ApiHealth | null>(null)
   const [healthError, setHealthError] = useState('')
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null)
+  const sidebarRef = useRef<HTMLElement>(null)
+  const profileButtonRef = useRef<HTMLButtonElement>(null)
   const location = useLocation()
+
+  const closeNavigation = useCallback(() => {
+    setSidebarOpen(false)
+    if (mobileViewport) {
+      window.requestAnimationFrame(() => mobileMenuButtonRef.current?.focus())
+    }
+  }, [mobileViewport])
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 700px)')
+    const updateViewport = () => {
+      setMobileViewport(mediaQuery.matches)
+      if (!mediaQuery.matches) setSidebarOpen(false)
+    }
+
+    updateViewport()
+    mediaQuery.addEventListener('change', updateViewport)
+    return () => mediaQuery.removeEventListener('change', updateViewport)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -32,21 +55,75 @@ export default function PortalLayout() {
     return () => controller.abort()
   }, [])
 
+  useEffect(() => {
+    if (!mobileViewport || !sidebarOpen) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    sidebarRef.current?.querySelector<HTMLAnchorElement>('.nav-link')?.focus()
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [mobileViewport, sidebarOpen])
+
+  useEffect(() => {
+    if (!sidebarOpen && !profileOpen) return
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (sidebarOpen && mobileViewport && event.key === 'Tab') {
+        const focusableElements = sidebarRef.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)')
+        const firstElement = focusableElements?.[0]
+        const lastElement = focusableElements?.[focusableElements.length - 1]
+
+        if (event.shiftKey && document.activeElement === firstElement) {
+          event.preventDefault()
+          lastElement?.focus()
+        } else if (!event.shiftKey && document.activeElement === lastElement) {
+          event.preventDefault()
+          firstElement?.focus()
+        }
+        return
+      }
+
+      if (event.key !== 'Escape') return
+      if (sidebarOpen) {
+        closeNavigation()
+      }
+      if (profileOpen) {
+        setProfileOpen(false)
+        profileButtonRef.current?.focus()
+      }
+    }
+
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [closeNavigation, mobileViewport, profileOpen, sidebarOpen])
+
   const currentLabel = navigationGroups
     .flatMap((group) => group.items)
     .find((item) => item.path === location.pathname)?.label ?? 'Overview'
 
+  const connectionState = health ? 'connected' : healthError ? 'disconnected' : 'checking'
+
   return (
     <div className="portal-shell">
-      {sidebarOpen && <button className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} aria-label="Close navigation" />}
+      {mobileViewport && sidebarOpen && <button type="button" className="sidebar-backdrop" onClick={closeNavigation} aria-label="Close navigation" tabIndex={-1} />}
 
-      <aside className={`portal-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
+      <aside
+        ref={sidebarRef}
+        className={`portal-sidebar ${sidebarOpen ? 'is-open' : ''}`}
+        role={mobileViewport && sidebarOpen ? 'dialog' : undefined}
+        aria-label="Portal navigation"
+        aria-modal={mobileViewport && sidebarOpen ? true : undefined}
+        inert={mobileViewport && !sidebarOpen}
+      >
         <div className="sidebar-brand">
           <Link to="/" className="brand-lockup" aria-label="UPZ home">
             <span className="brand-mark"><GraduationCap size={24} /></span>
             <span><strong>UPZ</strong><small>UNIVERSITY PORTAL</small></span>
           </Link>
-          <button className="icon-button sidebar-close" onClick={() => setSidebarOpen(false)} aria-label="Close navigation"><X size={19} /></button>
+          <button type="button" className="icon-button sidebar-close" onClick={closeNavigation} aria-label="Close navigation"><X size={19} /></button>
         </div>
 
         <div className="institution-switch">
@@ -55,7 +132,7 @@ export default function PortalLayout() {
           <ChevronDown size={16} />
         </div>
 
-        <nav className="sidebar-nav" aria-label="Main navigation">
+        <nav id="portal-navigation" className="sidebar-nav" aria-label="Main navigation">
           {navigationGroups.map((group) => (
             <div className="nav-group" key={group.label}>
               <p className="nav-group-label">{group.label}</p>
@@ -64,7 +141,7 @@ export default function PortalLayout() {
                   className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
                   to={path}
                   key={path}
-                  onClick={() => setSidebarOpen(false)}
+                  onClick={closeNavigation}
                 >
                   <Icon size={18} strokeWidth={1.8} />
                   <span>{label}</span>
@@ -84,28 +161,48 @@ export default function PortalLayout() {
         </div>
       </aside>
 
-      <div className="portal-main">
+      <div className="portal-main" inert={mobileViewport && sidebarOpen}>
         <header className="portal-topbar">
           <div className="topbar-left">
-            <button className="icon-button mobile-menu-button" onClick={() => setSidebarOpen(true)} aria-label="Open navigation"><Menu size={21} /></button>
+            <button
+              ref={mobileMenuButtonRef}
+              type="button"
+              className="icon-button mobile-menu-button"
+              onClick={() => {
+                setProfileOpen(false)
+                setSidebarOpen(true)
+              }}
+              aria-label="Open navigation"
+              aria-controls="portal-navigation"
+              aria-expanded={sidebarOpen}
+            >
+              <Menu size={21} />
+            </button>
             <div className="breadcrumb"><span>University</span><span className="breadcrumb-slash">/</span><strong>{currentLabel}</strong></div>
           </div>
           <div className="topbar-actions">
-            <div className={`connection-pill ${health ? 'is-connected' : 'is-disconnected'}`} title={health ? `Database ${health.database}` : healthError || 'Checking API connection'}>
+            <div className={`connection-pill is-${connectionState}`} title={health ? `Database ${health.database}` : healthError || 'Checking API connection'} aria-live="polite">
               <span className="connection-dot" />
-              <span>{health ? 'API connected' : 'API offline'}</span>
+              <span>{health ? 'API connected' : healthError ? 'API offline' : 'Checking API…'}</span>
             </div>
             <button className="icon-button topbar-search-button" aria-label="Search"><Search size={19} /></button>
             <button className="icon-button notification-button" aria-label="Notifications"><Bell size={19} /><span /></button>
             <div className="profile-menu-wrap">
-              <button className="profile-trigger" onClick={() => setProfileOpen((open) => !open)} aria-expanded={profileOpen}>
-                <span className="avatar avatar-navy">AK</span>
-                <span className="profile-label"><strong>Arben Kelmendi</strong><small>University administrator</small></span>
+              <button
+                ref={profileButtonRef}
+                type="button"
+                className="profile-trigger"
+                onClick={() => setProfileOpen((open) => !open)}
+                aria-controls={profileOpen ? 'preview-account-menu' : undefined}
+                aria-expanded={profileOpen}
+              >
+                <span className="avatar avatar-navy">PA</span>
+                <span className="profile-label"><strong>Preview account</strong><small>Demo environment</small></span>
                 <ChevronDown size={15} />
               </button>
               {profileOpen && (
-                <div className="profile-dropdown">
-                  <div className="dropdown-user"><strong>Preview account</strong><span>Role-based UI preview</span></div>
+                <div className="profile-dropdown" id="preview-account-menu">
+                  <div className="dropdown-user"><strong>Preview account</strong><span>Authentication is not connected.</span></div>
                   <Link to="/portal/settings" onClick={() => setProfileOpen(false)}>Account settings</Link>
                   <Link to="/login" onClick={() => setProfileOpen(false)}>Sign-in screen</Link>
                 </div>

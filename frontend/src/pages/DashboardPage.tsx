@@ -44,8 +44,8 @@ export default function DashboardPage() {
       <div className="page-heading dashboard-heading">
         <div>
           <p className="eyebrow"><span className="eyebrow-mark" /> TUESDAY, 15 DECEMBER 2026</p>
-          <h1>Good morning, Arben <span className="wave">✦</span></h1>
-          <p className="page-subtitle">Here’s what’s happening across your university today.</p>
+          <h1>Welcome to your workspace <span className="wave" aria-hidden="true">✦</span></h1>
+          <p className="page-subtitle">Here’s an overview of this university management preview.</p>
         </div>
         <div className="heading-actions">
           <button className="button button-secondary"><CalendarDays size={16} /> This semester <span className="chevron-down">⌄</span></button>
