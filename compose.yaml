@@ -1,0 +1,54 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${UPZ_DB_DATABASE:-upz_local}
+      MYSQL_USER: ${UPZ_DB_USERNAME:-upz_app}
+      MYSQL_PASSWORD: ${UPZ_DB_PASSWORD:?Set UPZ_DB_PASSWORD in .env.docker}
+      MYSQL_ROOT_PASSWORD: ${UPZ_DB_ROOT_PASSWORD:?Set UPZ_DB_ROOT_PASSWORD in .env.docker}
+    ports:
+      - "127.0.0.1:${UPZ_DB_PORT:-3307}:3306"
+    volumes:
+      - upz_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping --host=localhost --user=root --password=\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://127.0.0.1:${UPZ_API_PORT:-8001}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${UPZ_DB_DATABASE:-upz_local}
+      DB_USERNAME: ${UPZ_DB_USERNAME:-upz_app}
+      DB_PASSWORD: ${UPZ_DB_PASSWORD:?Set UPZ_DB_PASSWORD in .env.docker}
+      CACHE_STORE: file
+      FILESYSTEM_DISK: local
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: file
+      MAIL_MAILER: log
+    ports:
+      - "127.0.0.1:${UPZ_API_PORT:-8001}:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "php -r '$$response = @file_get_contents(\"http://127.0.0.1:8000/api/health\"); exit($$response === false ? 1 : 0);'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  upz_mysql_data:
